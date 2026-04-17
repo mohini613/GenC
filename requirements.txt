@@ -11,3 +11,4 @@ Flask-Login
 Authlib
 python-dotenv
 requests
+psycopg2-binary
