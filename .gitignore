@@ -1,0 +1,23 @@
+# Virtual Environment
+venv/
+env/
+.env
+
+# Python Cache
+__pycache__/
+*.pyc
+*.pyo
+
+# IDEs and Editors
+.vscode/
+.idea/
+*.swp
+
+# Application Data
+genc.db
+uploads/
+output/
+
+# OS Files
+.DS_Store
+Thumbs.db

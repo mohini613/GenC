@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GenC - Professional Certificate Generator</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <meta name="description" content="Generate Professional Certificates in Seconds with AI templates.">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="brand">
+            GenC
+        </a>
+        <ul class="nav-links">
+            <li><a href="/" class="active">Home</a></li>
+            {% if current_user.is_authenticated %}
+            <li><a href="/templates">Templates</a></li>
+            <li><a href="/generate">Generate</a></li>
+            <li><a href="/logout">Logout ({{ current_user.name or current_user.email.split('@')[0] }})</a></li>
+            {% else %}
+            <li><a href="/login">Login</a></li>
+            <li><a href="/register" class="btn" style="padding: 0.5rem 1rem; color: white;">Register</a></li>
+            {% endif %}
+        </ul>
+    </nav>
+
+    <section class="hero">
+        <h1>Generate Professional Certificates in Seconds</h1>
+        <p>Choose from AI-designed templates, generate single certificates, or create bulk certificates from CSV/Excel in just a few clicks.</p>
+        <div style="display: flex; gap: 1rem; justify-content: center;">
+            <a href="/templates" class="btn">Get Started</a>
+            <a href="/generate" class="btn btn-secondary">Go to Generator</a>
+        </div>
+    </section>
+
+    <section class="features">
+        <div class="feature-card">
+            <h3>🎨 5 Premium Templates</h3>
+            <p>High-quality, AI-designed templates suitable for workshops, volunteering, and courses.</p>
+        </div>
+        <div class="feature-card">
+            <h3>📄 Export to PDF & DOCX</h3>
+            <p>Download print-ready PDFs or fully editable Word documents to customize further.</p>
+        </div>
+        <div class="feature-card">
+            <h3>⚡ Bulk Generation</h3>
+            <p>Upload a CSV or Excel file to instantly generate hundreds of certificates in a ZIP.</p>
+        </div>
+        <div class="feature-card">
+            <h3>🔍 QR Code Verification</h3>
+            <p>Every certificate comes with a unique QR code ensuring authenticity and tracking.</p>
+        </div>
+    </section>
+
+</body>
+</html>

@@ -1,0 +1,13 @@
+flask
+pillow
+pandas
+reportlab
+python-docx
+qrcode[pil]
+openpyxl
+werkzeug
+Flask-SQLAlchemy
+Flask-Login
+Authlib
+python-dotenv
+requests
