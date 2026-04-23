@@ -12,7 +12,7 @@ def generate_qr_code(name, date, output_path):
     hash_object = hashlib.md5(data_string.encode())
     unique_id = hash_object.hexdigest()
     
-    verification_url = f"https://genc.app/verify/{unique_id}"
+    verification_url = f"http://10.172.18.22:5000/verify/{unique_id}"
     
     qr = qrcode.QRCode(
         version=1,

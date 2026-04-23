@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Generate - GenC</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Theme Script -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+    </script>
 </head>
 <body>
     <nav class="navbar">
@@ -13,11 +17,75 @@
             <li><a href="/">Home</a></li>
             <li><a href="/templates">Templates</a></li>
             <li><a href="/generate" class="active">Generate</a></li>
+            {% if current_user.is_authenticated %}
+            <li>
+                <div class="dropdown" id="accountDropdown">
+                    <button class="dropdown-toggle" onclick="toggleDropdown()">
+                        <i data-lucide="user" style="color: #2563eb;"></i>
+                        <span>{{ current_user.name or current_user.email.split('@')[0] }}</span>
+                        <i data-lucide="chevron-down"></i>
+                    </button>
+                    <div class="dropdown-menu">
+                        <div class="dropdown-label">Account</div>
+                        <a href="/account" class="dropdown-item">
+                            <i data-lucide="layout-dashboard"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <a href="/settings" class="dropdown-item">
+                            <i data-lucide="settings"></i>
+                            <span>Settings</span>
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-label">Actions</div>
+                        <a href="/logout" class="dropdown-item danger">
+                            <i data-lucide="log-out"></i>
+                            <span>Logout</span>
+                        </a>
+                    </div>
+                </div>
+            </li>
+            {% endif %}
         </ul>
     </nav>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        lucide.createIcons();
+        function toggleDropdown() {
+            document.getElementById('accountDropdown').classList.toggle('active');
+        }
+        window.onclick = function(event) {
+            if (!event.target.closest('.dropdown')) {
+                document.getElementById('accountDropdown')?.classList.remove('active');
+            }
+        }
+    </script>
 
     <main class="container">
-        <h1 style="margin-bottom: 2rem; font-family: 'Playfair Display', serif;">Certificate Generator</h1>
+        <h1 style="margin-bottom: 1rem; font-family: 'Playfair Display', serif;">Certificate Generator</h1>
+        
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-messages">
+            {% for category, message in messages %}
+              <div class="flash-message {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        {% if not is_paid %}
+        <div class="usage-banner">
+            <div>
+                <h4 style="margin: 0;">Free Tier Status</h4>
+                <p style="font-size: 0.9rem; margin: 5px 0;">Total usage: <strong>{{ total_usage }} / 2</strong> free certificates.</p>
+            </div>
+            <a href="/payment" class="btn" style="padding: 0.6rem 1.2rem;">Upgrade to Pro</a>
+        </div>
+        {% else %}
+        <div class="usage-banner" style="border-left-color: #166534;">
+            <p style="font-weight: 600;">Pro Account: Unlimited Generations Active ✅</p>
+        </div>
+        {% endif %}
 
         <div class="generator-layout">
             <div class="form-section">
@@ -59,7 +127,13 @@
                         <label>Issued By</label>
                         <input type="text" name="issuer" class="form-control" required placeholder="GenC Organization">
                     </div>
-                    <button type="submit" class="btn" style="width: 100%;">Generate Certificate</button>
+                    <button type="submit" class="btn" style="width: 100%;" 
+                        {% if not is_paid and total_usage >= 2 %}disabled style="background: #94a3b8; cursor: not-allowed;"{% endif %}>
+                        Generate Certificate
+                    </button>
+                    {% if not is_paid and total_usage >= 2 %}
+                    <p style="font-size: 0.8rem; color: #ef4444; margin-top: 0.5rem; text-align: center;">Limit reached. Please upgrade to Pro.</p>
+                    {% endif %}
                 </form>
 
                 <!-- Bulk Form -->
@@ -96,7 +170,13 @@
                         <label>Issued By (Applied to all)</label>
                         <input type="text" name="issuer" class="form-control" required placeholder="GenC Organization">
                     </div>
-                    <button type="submit" class="btn" style="width: 100%;">Generate Bulk ZIP</button>
+                    <button type="submit" class="btn" style="width: 100%;"
+                        {% if not is_paid and total_usage >= 2 %}disabled style="background: #94a3b8; cursor: not-allowed;"{% endif %}>
+                        Generate Bulk ZIP
+                    </button>
+                    {% if not is_paid and total_usage >= 2 %}
+                    <p style="font-size: 0.8rem; color: #ef4444; margin-top: 0.5rem; text-align: center;">Limit reached. Please upgrade to Pro.</p>
+                    {% endif %}
                 </form>
             </div>
 

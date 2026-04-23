@@ -6,6 +6,10 @@
     <title>GenC - Professional Certificate Generator</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
     <meta name="description" content="Generate Professional Certificates in Seconds with AI templates.">
+    <!-- Theme Script -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+    </script>
 </head>
 <body>
     <nav class="navbar">
@@ -17,13 +21,62 @@
             {% if current_user.is_authenticated %}
             <li><a href="/templates">Templates</a></li>
             <li><a href="/generate">Generate</a></li>
-            <li><a href="/logout">Logout ({{ current_user.name or current_user.email.split('@')[0] }})</a></li>
+            <li>
+                <div class="dropdown" id="accountDropdown">
+                    <button class="dropdown-toggle" onclick="toggleDropdown()">
+                        <i data-lucide="user" class="icon-blue"></i>
+                        <span>{{ current_user.name or current_user.email.split('@')[0] }}</span>
+                        <i data-lucide="chevron-down"></i>
+                    </button>
+                    <div class="dropdown-menu">
+                        <div class="dropdown-label">Account</div>
+                        <a href="/account" class="dropdown-item">
+                            <i data-lucide="layout-dashboard"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <a href="/settings" class="dropdown-item">
+                            <i data-lucide="settings"></i>
+                            <span>Settings</span>
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-label">Actions</div>
+                        <a href="/logout" class="dropdown-item danger">
+                            <i data-lucide="log-out"></i>
+                            <span>Logout</span>
+                        </a>
+                    </div>
+                </div>
+            </li>
             {% else %}
             <li><a href="/login">Login</a></li>
             <li><a href="/register" class="btn" style="padding: 0.5rem 1rem; color: white;">Register</a></li>
             {% endif %}
         </ul>
     </nav>
+
+    <!-- Lucide Icons & Dropdown Logic -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        lucide.createIcons();
+        function toggleDropdown() {
+            document.getElementById('accountDropdown').classList.toggle('active');
+        }
+        window.onclick = function(event) {
+            if (!event.target.closest('.dropdown')) {
+                document.getElementById('accountDropdown')?.classList.remove('active');
+            }
+        }
+    </script>
+    
+    {% if verification_status %}
+    <div class="container" style="margin-top: 2rem;">
+        <div class="usage-banner" style="background: #dcfce7; padding: 1.5rem; border-radius: 0.5rem; border-left: 5px solid #166534; text-align: center;">
+            <h2 style="color: #166534; margin-bottom: 0.5rem;">✅ Certificate Authenticated</h2>
+            <p style="color: #14532d;">This certificate is a valid and authentic document issued by GenC.</p>
+            <p style="font-size: 0.8rem; color: #166534; margin-top: 1rem;">Verification ID: {{ cert_id }}</p>
+        </div>
+    </div>
+    {% endif %}
 
     <section class="hero">
         <h1>Generate Professional Certificates in Seconds</h1>

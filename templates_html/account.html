@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>My Account - GenC</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Theme Script -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+    </script>
+</head>
+<body>
+    <nav class="navbar">
+        <a href="/" class="brand">GenC</a>
+        <ul class="nav-links">
+            <li><a href="/">Home</a></li>
+            <li><a href="/templates">Templates</a></li>
+            <li><a href="/generate">Generate</a></li>
+        </ul>
+    </nav>
+
+    <main class="container">
+        {% with messages = get_flashed_messages(with_categories=true) %}
+          {% if messages %}
+            <div class="flash-messages">
+            {% for category, message in messages %}
+              <div class="flash-message {{ category }}">{{ message }}</div>
+            {% endfor %}
+            </div>
+          {% endif %}
+        {% endwith %}
+
+        <div class="account-grid">
+            <aside>
+                <div class="profile-card">
+                    <div class="profile-avatar">
+                        {{ user.name[0] if user.name else user.email[0] | upper }}
+                    </div>
+                    <h2 style="margin-bottom: 0.25rem;">{{ user.name or user.email.split('@')[0] }}</h2>
+                    <p style="color: #64748b; font-size: 0.875rem; margin-bottom: 1.5rem;">{{ user.email }}</p>
+                    
+                    <div style="text-align: left; background: #f8fafc; padding: 1rem; border-radius: 0.75rem;">
+                        <p style="font-size: 0.75rem; font-weight: 700; color: #94a3b8; text-transform: uppercase;">Status</p>
+                        <p style="font-weight: 600; color: {{ '#166534' if user.is_paid else '#0369a1' }}">
+                            {{ 'Pro Account' if user.is_paid else 'Free Tier' }}
+                        </p>
+                        <p style="font-size: 0.75rem; margin-top: 0.5rem; color: #64748b;">
+                            Usage: {{ total_usage }} / {{ 'Unlimited' if user.is_paid else '2' }}
+                        </p>
+                    </div>
+                </div>
+
+                <div class="danger-zone">
+                    <h3 style="color: #991b1b; margin-bottom: 0.5rem;">Danger Zone</h3>
+                    <p style="font-size: 0.8rem; color: #b91c1c; margin-bottom: 1rem;">Permanently delete your account and all data.</p>
+                    <form action="/account/delete" method="POST" onsubmit="return confirm('ARE YOU SURE? This will permanently delete your account and all your generated certificate records. This action cannot be undone.');">
+                        <button type="submit" class="btn" style="background: #ef4444; width: 100%;">Delete My Account</button>
+                    </form>
+                </div>
+            </aside>
+
+            <section>
+                <div style="background: var(--white); padding: 2rem; border-radius: 1rem; box-shadow: var(--shadow-md); margin-bottom: 2rem;">
+                    <h3 style="margin-bottom: 1.5rem; display: flex; align-items: center; gap: 0.5rem;">
+                        <i data-lucide="history"></i> Generation History
+                    </h3>
+
+                    {% if records %}
+                    <table class="records-table">
+                        <thead>
+                            <tr>
+                                <th>Template</th>
+                                <th>Generated At</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for record in records %}
+                            <tr>
+                                <td>
+                                    <span style="font-weight: 600;">Template #{{ record.template_id }}</span>
+                                </td>
+                                <td style="color: #64748b;">{{ record.created_at.strftime('%b %d, %Y %H:%M') }}</td>
+                                <td>
+                                    <form action="/certificate/delete/{{ record.id }}" method="POST" onsubmit="return confirm('Delete this record? This will free up 1 slot in your free limit.');">
+                                        <button type="submit" style="background: none; border: none; color: #ef4444; cursor: pointer; display: flex; align-items: center; gap: 0.25rem; font-weight: 600;">
+                                            <i data-lucide="trash-2" size="16"></i> Delete
+                                        </button>
+                                    </form>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                    {% else %}
+                    <div style="text-align: center; padding: 3rem; color: #94a3b8;">
+                        <i data-lucide="file-x" size="48" style="margin-bottom: 1rem;"></i>
+                        <p>No certificates generated yet.</p>
+                        <a href="/generate" class="btn" style="margin-top: 1.5rem;">Generate Your First</a>
+                    </div>
+                    {% endif %}
+                </div>
+            </section>
+        </div>
+    </main>
+
+    <script>
+        lucide.createIcons();
+    </script>
+</body>
+</html>

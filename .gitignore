@@ -1,23 +1,20 @@
-# Virtual Environment
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
 venv/
-env/
 .env
 
-# Python Cache
-__pycache__/
-*.pyc
-*.pyo
+# Database
+*.db
+instance/
 
-# IDEs and Editors
+# Project Specific
+output/*.pdf
+output/*.docx
+output/*.zip
+output/*.png
+
+# IDEs
 .vscode/
 .idea/
-*.swp
-
-# Application Data
-genc.db
-uploads/
-output/
-
-# OS Files
-.DS_Store
-Thumbs.db

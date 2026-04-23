@@ -5,6 +5,10 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Templates - GenC</title>
     <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+    <!-- Theme Script -->
+    <script>
+        if (localStorage.getItem('theme') === 'dark') document.body.classList.add('dark-mode');
+    </script>
 </head>
 <body>
     <nav class="navbar">
@@ -13,8 +17,48 @@
             <li><a href="/">Home</a></li>
             <li><a href="/templates" class="active">Templates</a></li>
             <li><a href="/generate">Generate</a></li>
+            {% if current_user.is_authenticated %}
+            <li>
+                <div class="dropdown" id="accountDropdown">
+                    <button class="dropdown-toggle" onclick="toggleDropdown()">
+                        <i data-lucide="user" style="color: #2563eb;"></i>
+                        <span>{{ current_user.name or current_user.email.split('@')[0] }}</span>
+                        <i data-lucide="chevron-down"></i>
+                    </button>
+                    <div class="dropdown-menu">
+                        <div class="dropdown-label">Account</div>
+                        <a href="/account" class="dropdown-item">
+                            <i data-lucide="layout-dashboard"></i>
+                            <span>Dashboard</span>
+                        </a>
+                        <a href="/settings" class="dropdown-item">
+                            <i data-lucide="settings"></i>
+                            <span>Settings</span>
+                        </a>
+                        <div class="dropdown-divider"></div>
+                        <div class="dropdown-label">Actions</div>
+                        <a href="/logout" class="dropdown-item danger">
+                            <i data-lucide="log-out"></i>
+                            <span>Logout</span>
+                        </a>
+                    </div>
+                </div>
+            </li>
+            {% endif %}
         </ul>
     </nav>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <script>
+        lucide.createIcons();
+        function toggleDropdown() {
+            document.getElementById('accountDropdown').classList.toggle('active');
+        }
+        window.onclick = function(event) {
+            if (!event.target.closest('.dropdown')) {
+                document.getElementById('accountDropdown')?.classList.remove('active');
+            }
+        }
+    </script>
 
     <main class="container">
         <h1 style="margin-bottom: 0.5rem; font-family: 'Playfair Display', serif;">Template Gallery</h1>

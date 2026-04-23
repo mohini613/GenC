@@ -1,14 +1,15 @@
 import os
-from flask import Flask, render_template, request, send_file, redirect, url_for, flash, session
+from flask import Flask, render_template, request, send_file, redirect, url_for, flash, session, jsonify
 from werkzeug.utils import secure_filename
 import pandas as pd
 import zipfile
+import razorpay
 from dotenv import load_dotenv
 
 from flask_login import LoginManager, login_user, logout_user, login_required, current_user
 from authlib.integrations.flask_client import OAuth
 
-from models import db, User
+from models import db, User, CertificateRecord
 from certificate_engine.generator import generate_pdf_certificate, generate_docx_certificate
 from certificate_engine.templates import TEMPLATES
 
@@ -56,6 +57,11 @@ google = oauth.register(
 # Create DB tables
 with app.app_context():
     db.create_all()
+
+# Razorpay Initialization Helper
+def get_razorpay_client():
+    return razorpay.Client(auth=(os.environ.get('RAZORPAY_KEY_ID', 'rzp_test_placeholder'), 
+                                 os.environ.get('RAZORPAY_KEY_SECRET', 'placeholder_secret')))
 
 # --- Auth Routes ---
 
@@ -138,6 +144,127 @@ def authorize_google():
     flash('Failed to login with Google.', 'error')
     return redirect(url_for('login'))
 
+@app.route('/payment/success', methods=['POST'])
+@login_required
+def payment_success():
+    current_user.is_paid = True
+    db.session.commit()
+    return jsonify({"status": "success", "message": "Account upgraded to Pro!"})
+
+@app.route('/payment')
+@login_required
+def payment_page():
+    if current_user.is_paid:
+        return redirect(url_for('generate_page'))
+    
+    total, _ = get_user_usage()
+    return render_template('payment.html', 
+                           total_usage=total,
+                           paypal_client_id=os.environ.get('PAYPAL_CLIENT_ID'),
+                           razorpay_key_id=os.environ.get('RAZORPAY_KEY_ID', 'rzp_test_placeholder'))
+
+@app.route('/account')
+@login_required
+def account_page():
+    records = CertificateRecord.query.filter_by(user_id=current_user.id).order_by(CertificateRecord.created_at.desc()).all()
+    total, _ = get_user_usage()
+    return render_template('account.html', user=current_user, records=records, total_usage=total)
+
+@app.route('/settings')
+@login_required
+def settings_page():
+    return render_template('settings.html', user=current_user)
+
+@app.route('/certificate/delete/<int:id>', methods=['POST'])
+@login_required
+def delete_certificate(id):
+    record = CertificateRecord.query.get_or_404(id)
+    if record.user_id != current_user.id:
+        return "Unauthorized", 403
+    db.session.delete(record)
+    db.session.commit()
+    flash("Certificate record deleted.", "success")
+    return redirect(url_for('account_page'))
+
+@app.route('/account/delete', methods=['POST'])
+@login_required
+def delete_account():
+    user = User.query.get(current_user.id)
+    # Delete all certificate records first
+    CertificateRecord.query.filter_by(user_id=user.id).delete()
+    db.session.delete(user)
+    db.session.commit()
+    logout_user()
+    flash("Your account and all data have been permanently deleted.", "info")
+    return redirect(url_for('index'))
+
+@app.route('/payment/razorpay/order', methods=['POST'])
+@login_required
+def create_razorpay_order():
+    try:
+        amount = 49900 # ₹499 in paise
+        currency = 'INR'
+        notes = {'user_id': current_user.id, 'email': current_user.email}
+        
+        client = get_razorpay_client()
+        order = client.order.create({
+            'amount': amount,
+            'currency': currency,
+            'payment_capture': '1',
+            'notes': notes
+        })
+        return jsonify(order)
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+@app.route('/payment/razorpay/verify', methods=['POST'])
+@login_required
+def verify_razorpay_payment():
+    data = request.json
+    try:
+        # Verify the signature
+        client = get_razorpay_client()
+        client.utility.verify_payment_signature({
+            'razorpay_order_id': data['razorpay_order_id'],
+            'razorpay_payment_id': data['razorpay_payment_id'],
+            'razorpay_signature': data['razorpay_signature']
+        })
+        
+        # Upgrade user
+        current_user.is_paid = True
+        db.session.commit()
+        return jsonify({"status": "success", "message": "Account upgraded to Pro!"})
+    except Exception as e:
+        return jsonify({"status": "error", "message": str(e)}), 400
+
+def get_user_usage():
+    if not current_user.is_authenticated:
+        return 0, {}
+    total = CertificateRecord.query.filter_by(user_id=current_user.id).count()
+    records = CertificateRecord.query.filter_by(user_id=current_user.id).all()
+    per_template = {}
+    for r in records:
+        per_template[r.template_id] = per_template.get(r.template_id, 0) + 1
+    return total, per_template
+
+def can_generate(template_id, count=1):
+    if current_user.is_paid:
+        return True, ""
+    
+    total, per_template = get_user_usage()
+    
+    # Check total limit
+    if total + count > 2:
+        return False, "You have reached your total free limit of 2 certificates. Please upgrade to Pro."
+    
+    # Check per-template limit for specific templates (2, 3, 4)
+    restricted_templates = ['2', '3', '4']
+    if template_id in restricted_templates:
+        if per_template.get(template_id, 0) + count > 1:
+            return False, f"You have reached your free limit for this specific template. Please upgrade to Pro."
+            
+    return True, ""
+
 
 # --- App Routes ---
 
@@ -154,7 +281,15 @@ def template_gallery():
 @login_required
 def generate_page():
     template_id = request.args.get('template_id', '1')
-    return render_template('generate.html', template_id=template_id, templates=TEMPLATES)
+    total, per_template = get_user_usage()
+    return render_template('generate.html', 
+                           template_id=template_id, 
+                           templates=TEMPLATES,
+                           is_paid=current_user.is_paid,
+                           total_usage=total,
+                           per_template_usage=per_template,
+                           paypal_client_id=os.environ.get('PAYPAL_CLIENT_ID'),
+                           razorpay_key_id=os.environ.get('RAZORPAY_KEY_ID', 'rzp_test_placeholder'))
 
 @app.route('/generate/single', methods=['POST'])
 @login_required
@@ -163,6 +298,11 @@ def generate_single():
     template_id = data.get('template_id', '1')
     format_type = data.get('format', 'pdf')
     
+    allowed, msg = can_generate(template_id)
+    if not allowed:
+        flash(msg, 'error')
+        return redirect(url_for('payment_page'))
+
     filename = f"certificate_{data.get('name', 'user').replace(' ', '_')}.{format_type}"
     output_path = os.path.join(app.config['OUTPUT_FOLDER'], filename)
     
@@ -170,6 +310,11 @@ def generate_single():
         generate_pdf_certificate(data, template_id, output_path)
     else:
         generate_docx_certificate(data, template_id, output_path)
+    
+    # Record generation
+    record = CertificateRecord(user_id=current_user.id, template_id=template_id)
+    db.session.add(record)
+    db.session.commit()
         
     return send_file(output_path, as_attachment=True)
 
@@ -197,7 +342,13 @@ def generate_bulk():
         df = pd.read_csv(filepath)
     else:
         df = pd.read_excel(filepath)
-        
+    
+    count = len(df)
+    allowed, msg = can_generate(template_id, count)
+    if not allowed:
+        flash(msg, 'error')
+        return redirect(url_for('payment_page'))
+
     zip_filename = 'bulk_certificates.zip'
     zip_path = os.path.join(app.config['OUTPUT_FOLDER'], zip_filename)
     
@@ -220,6 +371,12 @@ def generate_bulk():
                 
             zipf.write(cert_path, cert_filename)
             
+            # Record each generation
+            record = CertificateRecord(user_id=current_user.id, template_id=template_id)
+            db.session.add(record)
+        
+        db.session.commit()
+            
     return send_file(zip_path, as_attachment=True)
 
 @app.route('/preview/<template_id>')
@@ -229,6 +386,12 @@ def preview_template(template_id):
     if os.path.exists(preview_path):
         return send_from_directory(os.path.join(app.root_path, 'static', 'previews'), f"{template_id}.png")
     return send_file(os.path.join(app.root_path, 'static', 'images', 'logo.png'))
+
+@app.route('/verify/<unique_id>')
+def verify_certificate(unique_id):
+    # In a real app, you would check this ID against a database of issued certificates.
+    # For now, we'll show a generic verification page.
+    return render_template('index.html', verification_status="Verified", cert_id=unique_id)
 
 if __name__ == '__main__':
     app.run(debug=True, port=5000)
